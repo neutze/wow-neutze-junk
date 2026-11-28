@@ -2,7 +2,7 @@
 ## Title: Neutze's Junk
 ## Notes: Sells your grey items at any vendor, and plain food and drinks without Well Fed if you like (none, all but the strongest, or all). Optional: keeps a bag slot free by destroying the cheapest junk when your bags are full. Needs Neutze's Core. /np
 ## Author: Johannes (written with Claude)
-## Version: 0.0.1
+## Version: 0.1.0
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## Category: Bags & Inventory
 ## Group: NeutzePantry
