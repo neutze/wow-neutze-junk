@@ -209,6 +209,7 @@ local function Check(parent, rel, x, y, text, get, set)
   fs:SetPoint("LEFT", cb, "RIGHT", 2, 0); fs:SetText(text)
   cb:SetChecked(get())
   cb:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) end)
+  if BF.Native then BF.Native(cb, fs) end
   return cb
 end
 
@@ -234,6 +235,7 @@ SEC.custom = function(p, h)
       d.foodMode = m[1]
       for j, x in ipairs(radios) do x:SetChecked(MODES[j][1] == d.foodMode) end
     end)
+    if BF.Native then BF.Native(r, fs) end
     radios[i], prev = r, r
   end
   local t = Check(p, prev, -8, -10, "Keep a bag slot free: when your bags are full, destroy one junk item (weakest food or drink first, else the cheapest grey stack)",
