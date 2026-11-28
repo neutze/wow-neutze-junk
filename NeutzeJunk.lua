@@ -96,7 +96,7 @@ function J.Sell(after)
     local e = list[k]
     if not e or not MerchantFrame or not MerchantFrame:IsShown() then
       selling = false
-      if n > 0 and DB().chat then P(string.format("sold %d item%s for %s.", n, n == 1 and "" or "s", GetCoinTextureString and GetCoinTextureString(total) or (total .. "c"))) end
+      if n > 0 and DB().chat then P(string.format("sold %d item%s for %s.", n, n == 1 and "" or "s", BF.Money(total))) end
       if after then C_Timer.After(0.5, after) end
       return
     end
@@ -139,7 +139,7 @@ local function Victim()
 end
 
 local blocked = false             -- the game refused: from now on only on your click
-local function Money(c) return GetCoinTextureString and GetCoinTextureString(c) or (c .. "c") end
+local function Money(c) return BF.Money(c) end
 local function Destroy(byClick)
   if InCombatLockdown() or (CursorHasItem and CursorHasItem()) then return false end
   local e = Victim()
