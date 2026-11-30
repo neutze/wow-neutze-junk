@@ -1,30 +1,30 @@
 -- Neutze's Junk: at a vendor, sells your grey items. Plain food and drinks (no Well Fed) count as junk too, as you
 -- choose: None (default), Low (all but the strongest food and the strongest drink) or All. Hold Shift when opening
 -- the vendor to skip. Raw fish and cooking ingredients are never junk. Prints what it sold. With Neutze's Restock it sells first and Restock buys after.
--- Optional (off by default): keep a bag slot free. When your bags are full (after looting, or "Inventory is full"),
--- it destroys the junk stack with the lowest sell value (price x stack): greys, plain food and drinks of your choice,
--- and (switches, on by default) herbs and trade goods a vendor sells (vials, thread, flux), and on a character
--- without mana every drink. Raw fish and cooking ingredients never. It says what it destroyed. The game lets an add-on destroy only on
--- your click, so a full bag shows a Yes / No box (at most every 30 s); /np junk free or the page's button asks too.
+-- Destroy one now (button, /np junk free, a key): destroys the junk stack with the lowest sell value (price x stack):
+-- greys, plain food and drinks of your choice, and (switches, on by default) herbs and trade goods a vendor sells
+-- (vials, thread, flux), and on a character without mana every drink. Raw fish and cooking ingredients never. It
+-- says what it destroyed. Only on your click, after a confirm box: no automatic destroying when bags are full
+-- (Johannes, 2026-11-30, D5).
 -- Per character: NeutzePantryCharDB.junk.
 local BF = NeutzePantry
 if not BF or not BF.Needs or not BF.Needs("Neutze's Junk", 2) then return end
 local GetItemInfo = BF.API.GetItemInfo
-local P = BF.Print
+local P = BF.Printer("Neutze's Junk")
 
 local function DB()
   NeutzePantryCharDB = NeutzePantryCharDB or {}
   local d = NeutzePantryCharDB.junk
-  if not d then d = { grey = true, foodMode = "none", chat = true, trash = false, free = 1 }; NeutzePantryCharDB.junk = d end
+  if not d then d = { grey = true, foodMode = "none", chat = true }; NeutzePantryCharDB.junk = d end
   if not d.foodMode then           -- before 2026-11-28: food on/off plus "keep the strongest"
     d.foodMode = (not d.food) and "none" or (d.keepBest == false and "all" or "low")
     d.food, d.keepBest = nil, nil
   end
-  d.free = d.free or 1
+  d.trash, d.free = nil, nil                            -- the automatic keep-a-slot-free option is gone (D5)
   if d.trashMore == nil then d.trashMore = true end      -- herbs and vendor trade goods (2026-11-29)
   if d.drinkNoMana == nil then d.drinkNoMana = true end  -- no mana: drinks are junk to destroy
   if d.trashSpices == nil then d.trashSpices = true end
-  d.askOver = d.askOver or 100                            -- copper: by hand, ask only above this (Johannes: 1s)  -- Mild Spices may be destroyed (Johannes, 2026-11-30)
+  d.askOver = d.askOver or 0                              -- copper: ask only above this (0: always; Johannes: 1s)  -- Mild Spices may be destroyed (Johannes, 2026-11-30)
   return d
 end
 
@@ -178,17 +178,8 @@ ev:SetScript("OnEvent", function(_, e)
   C_Timer.After(0.1, function() J.Sell(BF.RestockNow) end)   -- Restock waits for us when we are installed
 end)
 
--- ---------- keep a bag slot free ----------
-local GetFree = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+-- ---------- destroy one now ----------
 local Pickup = (C_Container and C_Container.PickupContainerItem) or PickupContainerItem
-local function FreeSlots()
-  local n = 0
-  for bag = 0, 4 do
-    local free, family = GetFree(bag)
-    if (family or 0) == 0 then n = n + (free or 0) end   -- only normal bags: a quiver or soul bag holds no loot
-  end
-  return n
-end
 -- The next thing to destroy: of all junk (greys, food and drinks, herbs, vendor trade goods), the stack with the
 -- lowest sell value (Johannes, 2026-11-29: "if they are lowest price"); on a tie the weaker food first.
 local function Victim()
@@ -203,10 +194,6 @@ local function Victim()
   return all[1]
 end
 
-local warned = false              -- said once per session that it asks instead
--- Forever refuses DeleteCursorItem from an add-on without your click (ADDON_ACTION_BLOCKED, seen 2026-11-29), so
--- start as blocked: a full bag asks with the Yes / No box straight away instead of trying and erroring first.
-local blocked = true
 local function Money(c) return BF.Money(c) end
 local function Destroy(byClick, wantId)
   if InCombatLockdown() or (CursorHasItem and CursorHasItem()) then return false end
@@ -233,26 +220,19 @@ local function Destroy(byClick, wantId)
     -- the item is back in its slot: deleting is blocked for add-ons on this client
     ok = false
   end
-  if not ok then
-    if not byClick and not blocked then
-      blocked = true
-      if not warned then warned = true; P("your bags are full, and the game doesn't let an add-on destroy items on its own. From now on it asks you with a Yes / No box.") end
-    elseif byClick then P("couldn't destroy " .. link .. ".") end
-    return false
-  end
-  if DB().chat then P("bags full: destroyed " .. (e.count > 1 and (e.count .. "x ") or "") .. link .. (e.price > 0 and (" (worth " .. Money(e.price * e.count) .. ")") or "") .. ".") end
+  if not ok then P("couldn't destroy " .. link .. "."); return false end
+  if DB().chat then P("destroyed " .. (e.count > 1 and (e.count .. "x ") or "") .. link .. (e.price > 0 and (" (worth " .. Money(e.price * e.count) .. ")") or "") .. ".") end
   return true
 end
 J.Destroy = Destroy
--- Destroying by hand (button, /np junk free, its key binding) asks first with Blizzard's confirm box when the stack
--- is worth more than your limit (default 1 silver, Johannes 2026-11-30); cheaper stacks go at once. A full bag
--- (fromBags) always shows the box: the game needs your click to destroy, and the click on Yes is that click.
-local function AskDestroy(fromBags)
+-- Destroying by hand (button, /np junk free, its key binding) asks first with Blizzard's confirm box. With a limit
+-- set (Johannes: 1 silver), cheaper stacks go at once; the public default 0 always asks (D5, 2026-11-30).
+local function AskDestroy()
   if InCombatLockdown() then P("not in combat."); return end
   local e = Victim()
   if not e then P("nothing to destroy: no junk in your bags."); return end
   local link = select(2, GetItemInfo(e.id)) or BF.ItemName(e.id)
-  if not StaticPopupDialogs or (fromBags ~= true and e.price * e.count <= DB().askOver) then Destroy(true, e.id); return end
+  if not StaticPopupDialogs or (DB().askOver > 0 and e.price * e.count <= DB().askOver) then Destroy(true, e.id); return end
   StaticPopupDialogs.NEUTZEJUNK_DESTROY = StaticPopupDialogs.NEUTZEJUNK_DESTROY or {
     button1 = YES or "Yes", button2 = NO or "No", timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
     preferredIndex = 3,
@@ -264,22 +244,6 @@ local function AskDestroy(fromBags)
 end
 J.AskDestroy = AskDestroy
 
--- The game blocks DeleteCursorItem unless you click (Forever, 2026-11-30: ADDON_ACTION_BLOCKED), so once it refused,
--- a full bag shows the confirm box instead: your click on Yes is allowed to destroy.
-local lastAsk = -60
-local function Ask()                 -- at most every 30 s, so a "No" isn't asked again on the next bag update
-  if StaticPopup_Visible and StaticPopup_Visible("NEUTZEJUNK_DESTROY") then return end
-  if GetTime() - lastAsk < 30 then return end
-  lastAsk = GetTime()
-  AskDestroy(true)
-end
-local function KeepFree()
-  local d = DB()
-  if not d.trash or InCombatLockdown() or FreeSlots() >= d.free then return end
-  if blocked then Ask(); return end
-  if not Destroy(false) and blocked then Ask() end   -- one per bag update; the next update frees the next one
-end
-
 function NeutzeJunk_Free() AskDestroy() end   -- key binding (Bindings.xml)
 BINDING_HEADER_NEUTZEJUNK = "Neutze's Junk"
 BINDING_NAME_NEUTZEJUNK_FREE = "Destroy the cheapest junk"
@@ -288,22 +252,6 @@ BF.commands.junk = function(rest)
     AskDestroy()
   else BF.Open() end
 end
-
-local tev, tq = CreateFrame("Frame"), false
-for _, e in ipairs({ "BAG_UPDATE_DELAYED", "LOOT_OPENED", "UI_ERROR_MESSAGE", "PLAYER_REGEN_ENABLED" }) do pcall(tev.RegisterEvent, tev, e) end
-tev:SetScript("OnEvent", function(_, e, a, b)
-  if e == "UI_ERROR_MESSAGE" then
-    local msg = type(b) == "string" and b or a
-    if msg ~= ERR_INV_FULL and msg ~= ERR_LOOT_GONE then return end
-    if msg == ERR_INV_FULL and DB().trash and not InCombatLockdown() then
-      if blocked then Ask() elseif not Destroy(false) and blocked then Ask() end
-    end
-    return
-  end
-  if tq then return end
-  tq = true
-  C_Timer.After(0.3, function() tq = false; KeepFree() end)
-end)
 
 -- ---------- options page ----------
 local function Check(parent, rel, x, y, text, get, set)
@@ -319,7 +267,7 @@ local function Check(parent, rel, x, y, text, get, set)
   return cb
 end
 
-local SEC = { group = "qol", display = 93, order = 97, page = "Junk", title = "Junk: sell at the vendor, keep a slot free" }
+local SEC = { group = "qol", display = 93, order = 97, page = "Junk", title = "Junk: sell at the vendor, destroy the cheapest" }
 local MODES = { { "none", "None" }, { "low", "Low: keep the strongest food and drink" }, { "all", "All" } }
 SEC.custom = function(p, h)
   local d = DB()
@@ -344,10 +292,11 @@ SEC.custom = function(p, h)
     if BF.Native then BF.Native(r, fs) end
     radios[i], prev = r, r
   end
-  local t = Check(p, prev, -8, -10, "Keep a bag slot free: when your bags are full, destroy the junk stack worth the least (never raw fish or cooking ingredients)",
-    function() return d.trash end, function(v) d.trash = v; if v then KeepFree() end end)
+  local t = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  t:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -12)
+  t:SetText("Bags full? Destroy the junk stack worth the least (never raw fish or cooking ingredients):")
   local btn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-  btn:SetSize(150, 22); btn:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 26, -4); btn:SetText("Destroy one now")
+  btn:SetSize(150, 22); btn:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4); btn:SetText("Destroy one now")
   btn:SetScript("OnClick", function() AskDestroy() end)
   local hint = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("LEFT", btn, "RIGHT", 8, 0); hint:SetText("or /np junk free, or a key (Key Bindings > AddOns)")
