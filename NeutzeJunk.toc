@@ -8,5 +8,7 @@
 ## Group: NeutzePantry
 ## Dependencies: NeutzePantry
 ## X-Part-Of: Neutze's
+## X-Website: https://github.com/neutze/wow-neutze-junk
+## X-License: MIT
 
 NeutzeJunk.lua
