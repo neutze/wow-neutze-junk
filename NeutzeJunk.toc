@@ -4,7 +4,7 @@
 ## Author: Johannes (written with Claude)
 ## Version: 0.1.0
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
-## Category: Bags & Inventory
+## Category: Neutze's
 ## Group: NeutzePantry
 ## Dependencies: NeutzePantry
 ## X-Part-Of: Neutze's
