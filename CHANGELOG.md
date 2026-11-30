@@ -1,6 +1,8 @@
 # Changelog
 
 ## v0.1.0 — 2026-11-30
+- "0: always ask" now really asks before destroying, also for items with no sell price.
+- For WoW Forever only: the TOC lists Interface 16001 (Classic Era's 11509 is gone).
 - "Destroy one now" and `/np junk free` ask before destroying anything; the automatic "keep a bag slot free" stays a setting (off by default).
 - Every Neutze add-on now sits in one group and one category (**Neutze's**) in the AddOns list.
 - First release as its own add-on (before, part of the Neutze's Pantry download).

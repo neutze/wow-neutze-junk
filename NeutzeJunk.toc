@@ -1,4 +1,4 @@
-## Interface: 16001, 11509
+## Interface: 16001
 ## Title: Neutze's Junk
 ## Notes: Sells your grey items at any vendor, and plain food and drinks without Well Fed if you like (none, all but the strongest, or all). Optional: keeps a bag slot free by destroying the cheapest junk when your bags are full. Needs Neutze's Core. /np
 ## Author: neutze

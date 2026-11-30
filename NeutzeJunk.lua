@@ -10,7 +10,7 @@
 local BF = NeutzePantry
 if not BF or not BF.Needs or not BF.Needs("Neutze's Junk", 2) then return end
 local GetItemInfo = BF.API.GetItemInfo
-local P = BF.Print
+local P = BF.Printer("Neutze's Junk")
 
 local function DB()
   NeutzePantryCharDB = NeutzePantryCharDB or {}
@@ -252,7 +252,7 @@ local function AskDestroy(fromBags)
   local e = Victim()
   if not e then P("nothing to destroy: no junk in your bags."); return end
   local link = select(2, GetItemInfo(e.id)) or BF.ItemName(e.id)
-  if not StaticPopupDialogs or (fromBags ~= true and e.price * e.count <= DB().askOver) then Destroy(true, e.id); return end
+  if not StaticPopupDialogs or (fromBags ~= true and DB().askOver > 0 and e.price * e.count <= DB().askOver) then Destroy(true, e.id); return end
   StaticPopupDialogs.NEUTZEJUNK_DESTROY = StaticPopupDialogs.NEUTZEJUNK_DESTROY or {
     button1 = YES or "Yes", button2 = NO or "No", timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
     preferredIndex = 3,
