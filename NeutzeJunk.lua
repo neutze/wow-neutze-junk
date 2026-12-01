@@ -5,7 +5,8 @@
 -- greys, plain food and drinks of your choice, and (a switch, off by default) herbs and trade goods a vendor sells
 -- (vials, thread, flux), and on a character without mana every drink. Raw fish and cooking ingredients never. It
 -- says what it destroyed. Only on your click, after a confirm box: no automatic destroying when bags are full.
--- Per character: NeutzePantryCharDB.junk.
+-- Your lists (account-wide): keep (never sold or destroyed) and sell (always sold, never destroyed for it). At most 12
+-- stacks per vendor visit by default, so every one can be bought back. Per character: NeutzePantryCharDB.junk.
 local BF = NeutzePantry
 if not BF or not BF.Needs or not BF.Needs("Neutze's Junk", 2) then return end
 local GetItemInfo = BF.API.GetItemInfo
@@ -15,6 +16,7 @@ local function DB()
   NeutzePantryCharDB = NeutzePantryCharDB or {}
   local d = NeutzePantryCharDB.junk
   if not d then d = { grey = true, foodMode = "none", chat = true }; NeutzePantryCharDB.junk = d end
+  if d.max12 == nil then d.max12 = true end   -- sell at most 12 stacks per visit: all of them can be bought back
   if not d.foodMode then           -- older settings: food on/off plus "keep the strongest"
     d.foodMode = (not d.food) and "none" or (d.keepBest == false and "all" or "low")
     d.food, d.keepBest = nil, nil
@@ -88,6 +90,15 @@ local function Spare(id)
 end
 local function HasMana() return (UnitPowerMax("player", 0) or 0) > 0 end
 
+-- Your own lists (account-wide): keep = never sold or destroyed, even a grey; sell = always sold at a vendor (sold
+-- only: "Destroy one now" never picks an item for being on it). /np junk keep <item>, /np junk sell <item>.
+local function Lists()
+  NeutzePantryDB = NeutzePantryDB or {}
+  NeutzePantryDB.junkKeep = NeutzePantryDB.junkKeep or {}
+  NeutzePantryDB.junkSell = NeutzePantryDB.junkSell or {}
+  return NeutzePantryDB.junkKeep, NeutzePantryDB.junkSell
+end
+
 local function SlotInfo(bag, slot)
   if C_Container and C_Container.GetContainerItemInfo then
     local i = C_Container.GetContainerItemInfo(bag, slot)
@@ -106,13 +117,16 @@ local function Pick(forTrash)
   local d = DB()
   local greys, plain, extra = {}, {}, {}
   local noMana = forTrash and d.drinkNoMana and not HasMana()
+  local keep, always = Lists()
   for bag = 0, 4 do
     for slot = 1, (BF.GetNumSlots(bag) or 0) do
       local id, quality, count, locked, noValue = SlotInfo(bag, slot)
-      if id and not locked and (forTrash or not noValue) then
+      if id and not locked and not keep[id] and (forTrash or not noValue) then
         local price = select(11, GetItemInfo(id)) or 0
         if price > 0 or forTrash then
-          if d.grey and quality == 0 then
+          if not forTrash and always[id] then
+            greys[#greys + 1] = { bag = bag, slot = slot, id = id, count = count or 1, price = price }
+          elseif d.grey and quality == 0 then
             greys[#greys + 1] = { bag = bag, slot = slot, id = id, count = count or 1, price = price }
           elseif quality and quality <= 1 then
             local e = { bag = bag, slot = slot, id = id, count = count or 1, price = price }
@@ -164,6 +178,12 @@ function J.Sell(after)
   if selling or IsShiftKeyDown() or InCombatLockdown() then if after then after() end; return end
   local list = SellList()
   if #list == 0 then if after then after() end; return end
+  local left = 0
+  if DB().max12 and #list > 12 then          -- the vendor's buyback holds 12: sell the 12 worth the most
+    table.sort(list, function(a, b) return a.price * a.count > b.price * b.count end)
+    left = #list - 12
+    for i = #list, 13, -1 do list[i] = nil end
+  end
   selling = true
   local k, total, n = 0, 0, 0
   local function step()
@@ -171,7 +191,10 @@ function J.Sell(after)
     local e = list[k]
     if not e or not MerchantFrame or not MerchantFrame:IsShown() or OtherWindow() then
       selling = false
-      if n > 0 and DB().chat then P(string.format("sold %d item%s for %s.", n, n == 1 and "" or "s", BF.Money(total))) end
+      if n > 0 and DB().chat then
+        P(string.format("sold %d item%s for %s.", n, n == 1 and "" or "s", BF.Money(total))
+          .. (left > 0 and string.format(" %d more stack%s next time (at most 12 per visit, so all can be bought back).", left, left == 1 and "" or "s") or ""))
+      end
       if after then C_Timer.After(0.5, after) end
       return
     end
@@ -262,9 +285,27 @@ J.AskDestroy = AskDestroy
 function NeutzeJunk_Free() AskDestroy() end   -- key binding (Bindings.xml)
 BINDING_HEADER_NEUTZEJUNK = "Neutze's Junk"
 BINDING_NAME_NEUTZEJUNK_FREE = "Destroy the cheapest junk"
+-- /np junk keep <item> and /np junk sell <item> add an item to that list or take it off again (a Shift-clicked link,
+-- an item ID or the name of an item in your bags); /np junk lists shows both.
+local function ListCommand(which, text)
+  local keep, always = Lists()
+  local list, other = which == "keep" and keep or always, which == "keep" and always or keep
+  local what = which == "keep" and "never sold or destroyed" or "always sold at a vendor"
+  if text == "" then P(what .. ": " .. BF.ItemListText(list) .. "."); return end
+  if text == "clear" then wipe(list); P(what .. ": list cleared."); return end
+  local id = BF.ItemFromText and BF.ItemFromText(text)
+  if not id then P("no item \"" .. text .. "\" found. Shift-click the item into the chat line after /np junk " .. which .. "."); return end
+  list[id] = (not list[id]) or nil
+  if list[id] then other[id] = nil end           -- an item is on one list at most
+  local link = select(2, GetItemInfo(id)) or BF.ItemName(id)
+  P(link .. (list[id] and (" is " .. what .. " now.") or (" is off the list again.")))
+end
 BF.commands.junk = function(rest)
-  if (rest or ""):find("free") then
-    AskDestroy()
+  rest = rest or ""
+  local word, text = rest:match("^(%S*)%s*(.-)$")
+  if word == "keep" or word == "sell" then ListCommand(word, text)
+  elseif word == "lists" then ListCommand("keep", ""); ListCommand("sell", "")
+  elseif rest:find("free") then AskDestroy()
   else BF.Open() end
 end
 
@@ -332,7 +373,17 @@ SEC.custom = function(p, h)
   local m3 = Check(p, m2, 0, -2, "Mild Spices count as junk to destroy too (other cooking ingredients never)",
     function() return d.trashSpices end, function(v) d.trashSpices = v end)
   local e = Check(p, m3, -26, -8, "Say in chat what it sold or destroyed", function() return d.chat end, function(v) d.chat = v end)
-  SEC.height = 30 + 26 + 20 + #MODES * 22 + 26 + 28 + 30 + 3 * 26 + 30
-  return e
+  local s12 = Check(p, e, 0, -2, "Sell at most 12 stacks per visit, the most valuable first (the vendor can buy back 12)", function() return d.max12 end, function(v) d.max12 = v end)
+  local lt = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  lt:SetPoint("TOPLEFT", s12, "BOTTOMLEFT", 4, -8)
+  lt:SetWidth(BF.CONTENT_W()); lt:SetJustifyH("LEFT")
+  local function lists()
+    local keep, always = Lists()
+    lt:SetText("Never sold or destroyed: " .. BF.ItemListText(keep) .. ".\nAlways sold at a vendor: " .. BF.ItemListText(always)
+      .. ".\nType |cffffd100/np junk keep|r or |cffffd100/np junk sell|r and Shift-click an item to add it (again to take it off).")
+  end
+  if BF.ItemListText then lists(); if p.HookScript then p:HookScript("OnShow", lists) end end
+  SEC.height = 30 + 26 + 20 + #MODES * 22 + 26 + 28 + 30 + 3 * 26 + 30 + 26 + 50
+  return lt
 end
 BF.RegisterSection(SEC)
