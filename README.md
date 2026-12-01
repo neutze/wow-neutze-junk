@@ -1,6 +1,8 @@
 # Neutze's Junk
 
-Sells your grey items at any vendor, and plain food and drinks without Well Fed if you like (none, all but the strongest, or all). "Destroy one now" removes the cheapest junk stack after you confirm. Needs Neutze's Core. /np
+Sells your grey items at any vendor, and plain food and drinks without Well Fed if you like (none by default, all but the strongest, or all). Hold Shift when opening the vendor to skip. With Neutze's Restock it sells first and Restock buys after. Needs Neutze's Core. /np
+
+"Destroy one now" (the button on the Junk page, `/np junk free`, or a key under Key Bindings > AddOns) destroys the junk stack worth the least, only after you confirm; it never destroys anything on its own. Junk to destroy is your greys, the plain food and drinks you chose above, and, with two switches that are on by default, herbs and trade goods a vendor sells (vials, thread, flux) and, on a character without mana, every drink. Raw fish and cooking ingredients never count as junk.
 
 Needs **Neutze's Core** ([wow-neutze-core](https://github.com/neutze/wow-neutze-core)).
 
