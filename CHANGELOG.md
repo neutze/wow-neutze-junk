@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- New: your own lists. `/np junk keep` and a Shift-clicked item: never sold or destroyed, even a grey. `/np junk sell` and an item: always sold at a vendor (only sold, never destroyed for being on the list). Again to take it off; `/np junk lists` shows both, and so does the Junk page.
+- New: sells at most 12 stacks per vendor visit, the most valuable first, so the vendor can still buy back every one (a switch on the Junk page, on by default). The chat line says how many are left for next time.
+
 ## v0.1.1 — 2026-12-01
 - Fixed: selling stops at once when a trade, the mailbox, the bank or the auction house opens, so a junk item can never go anywhere but to the vendor.
 - Fixed: only trade goods a vendor has in unlimited supply are remembered as "a vendor sells this"; the remembered list starts again once.
