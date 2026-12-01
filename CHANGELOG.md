@@ -1,6 +1,9 @@
 # Changelog
 
 ## v0.1.1 — 2026-12-01
+- Fixed: selling stops at once when a trade, the mailbox, the bank or the auction house opens, so a junk item can never go anywhere but to the vendor.
+- Fixed: only trade goods a vendor has in unlimited supply are remembered as "a vendor sells this"; the remembered list starts again once.
+- Fixed: "Also herbs and trade goods a vendor sells" is off for new installs (it only ever applied to "Destroy one now", after its confirm box). Your own choice stays.
 - Fixed: code comments cleaned up; nothing changes in the game.
 
 ## v0.1.0 — 2026-11-30

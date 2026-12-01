@@ -2,7 +2,7 @@
 -- choose: None (default), Low (all but the strongest food and the strongest drink) or All. Hold Shift when opening
 -- the vendor to skip. Raw fish and cooking ingredients are never junk. Prints what it sold. With Neutze's Restock it sells first and Restock buys after.
 -- Destroy one now (button, /np junk free, a key): destroys the junk stack with the lowest sell value (price x stack):
--- greys, plain food and drinks of your choice, and (switches, on by default) herbs and trade goods a vendor sells
+-- greys, plain food and drinks of your choice, and (a switch, off by default) herbs and trade goods a vendor sells
 -- (vials, thread, flux), and on a character without mana every drink. Raw fish and cooking ingredients never. It
 -- says what it destroyed. Only on your click, after a confirm box: no automatic destroying when bags are full.
 -- Per character: NeutzePantryCharDB.junk.
@@ -20,7 +20,7 @@ local function DB()
     d.food, d.keepBest = nil, nil
   end
   d.trash, d.free = nil, nil                            -- the automatic keep-a-slot-free option is gone
-  if d.trashMore == nil then d.trashMore = true end      -- herbs and vendor trade goods
+  if d.trashMore == nil then d.trashMore = false end     -- herbs and vendor trade goods: only when you switch it on
   if d.drinkNoMana == nil then d.drinkNoMana = true end  -- no mana: drinks are junk to destroy
   if d.trashSpices == nil then d.trashSpices = true end
   d.askOver = d.askOver or 0                              -- copper: ask only above this (0: always; e.g. 1s); Mild Spices may be destroyed
@@ -61,10 +61,18 @@ local function Seen()
 end
 local function RememberVendor()
   local seen = Seen()
+  if not NeutzePantryDB.junkVendorV then      -- the list from before 0.1.1 also held limited-supply goods: start again
+    NeutzePantryDB.junkVendorV = 2
+    wipe(seen)
+  end
   for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
     local link = GetMerchantItemLink(i)
     local id = link and tonumber(link:match("item:(%d+)"))
-    if id and BF.ItemClass(id) == 7 then seen[id] = true end
+    -- Only what the vendor never runs out of: a limited-supply trade good (a rare reagent) is not junk.
+    local avail
+    if GetMerchantItemInfo then avail = select(5, GetMerchantItemInfo(i))
+    elseif C_MerchantFrame and C_MerchantFrame.GetItemInfo then local info = C_MerchantFrame.GetItemInfo(i); avail = info and info.numAvailable end
+    if id and avail == -1 and BF.ItemClass(id) == 7 then seen[id] = true end
   end
 end
 -- Herb, or a trade good a vendor sells, that may be destroyed. Never cooking: raw, spices, salt, flour, meat.
@@ -144,6 +152,14 @@ end
 local J = {}
 BF.Junk = J
 local selling = false
+-- With a trade, the mail, the bank or the auction house open, using a bag item no longer means "sell it": stop.
+local function OtherWindow()
+  for _, n in ipairs({ "TradeFrame", "MailFrame", "BankFrame", "AuctionFrame", "AuctionHouseFrame", "GuildBankFrame" }) do
+    local f = _G[n]
+    if f and f.IsShown and f:IsShown() then return true end
+  end
+  return false
+end
 function J.Sell(after)
   if selling or IsShiftKeyDown() or InCombatLockdown() then if after then after() end; return end
   local list = SellList()
@@ -153,7 +169,7 @@ function J.Sell(after)
   local function step()
     k = k + 1
     local e = list[k]
-    if not e or not MerchantFrame or not MerchantFrame:IsShown() then
+    if not e or not MerchantFrame or not MerchantFrame:IsShown() or OtherWindow() then
       selling = false
       if n > 0 and DB().chat then P(string.format("sold %d item%s for %s.", n, n == 1 and "" or "s", BF.Money(total))) end
       if after then C_Timer.After(0.5, after) end
