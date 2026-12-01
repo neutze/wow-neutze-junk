@@ -10,6 +10,8 @@ local BF = NeutzePantry
 if not BF or not BF.Needs or not BF.Needs("Neutze's Junk", 2) then return end
 local GetItemInfo = BF.API.GetItemInfo
 local P = BF.Printer("Neutze's Junk")
+local _, ns = ...
+local L = ns.L
 
 local function DB()
   NeutzePantryCharDB = NeutzePantryCharDB or {}
@@ -45,7 +47,7 @@ local function Ingredient(id)
   if KEEP[id] then return true end
   local name, _, _, _, _, _, _, _, _, _, _, classID = GetItemInfo(id)
   if classID == 7 then return true end
-  return name and name:lower():find("%f[%a]raw%f[%A]") ~= nil
+  return name and (BF.Normalize and BF.Normalize(name) or name:lower()):find("%f[%a]raw%f[%A]") ~= nil
 end
 
 -- Trade goods a vendor sells: a few known ones, plus every trade good Junk has seen at a vendor (account-wide).
@@ -80,7 +82,7 @@ local MILD_SPICES = 2678                -- the one cooking ingredient you may de
 local function Spare(id)
   local name, _, _, _, _, _, _, _, _, _, _, classID, sub = GetItemInfo(id)
   if classID ~= 7 or not name then return end
-  local n = name:lower()
+  local n = BF.Normalize and BF.Normalize(name) or name:lower()      -- other languages: rewritten into English words
   if id == MILD_SPICES then return DB().trashSpices and "vendor" or nil end
   if n:find("%f[%a]raw%f[%A]") or BF.has(n, "spice", "salt", "flour") or KEEP[id] or sub == 8 then return end
   if sub == 9 then return "herb" end
@@ -171,7 +173,7 @@ function J.Sell(after)
     local e = list[k]
     if not e or not MerchantFrame or not MerchantFrame:IsShown() or OtherWindow() then
       selling = false
-      if n > 0 and DB().chat then P(string.format("sold %d item%s for %s.", n, n == 1 and "" or "s", BF.Money(total))) end
+      if n > 0 and DB().chat then P((n == 1 and L["sold %d item for %s."] or L["sold %d items for %s."]):format(n, BF.Money(total))) end
       if after then C_Timer.After(0.5, after) end
       return
     end
@@ -214,11 +216,11 @@ local function Destroy(byClick, wantId)
   if InCombatLockdown() or (CursorHasItem and CursorHasItem()) then return false end
   local e = Victim()
   if wantId and e and e.id ~= wantId then          -- bags changed since you confirmed: ask again
-    P("your bags changed, nothing destroyed. Try again.")
+    P(L["your bags changed, nothing destroyed. Try again."])
     return false
   end
   if not e then
-    if byClick then P("nothing to destroy: no junk in your bags.") end
+    if byClick then P(L["nothing to destroy: no junk in your bags."]) end
     return false
   end
   local link = select(2, GetItemInfo(e.id)) or BF.ItemName(e.id)
@@ -235,17 +237,17 @@ local function Destroy(byClick, wantId)
     -- the item is back in its slot: deleting is blocked for add-ons on this client
     ok = false
   end
-  if not ok then P("couldn't destroy " .. link .. "."); return false end
-  if DB().chat then P("destroyed " .. (e.count > 1 and (e.count .. "x ") or "") .. link .. (e.price > 0 and (" (worth " .. Money(e.price * e.count) .. ")") or "") .. ".") end
+  if not ok then P(L["couldn't destroy %s."]:format(link)); return false end
+  if DB().chat then P(L["destroyed %s."]:format((e.count > 1 and (e.count .. "x ") or "") .. link .. (e.price > 0 and (" " .. L["(worth %s)"]:format(Money(e.price * e.count))) or ""))) end
   return true
 end
 J.Destroy = Destroy
 -- Destroying by hand (button, /np junk free, its key binding) asks first with Blizzard's confirm box. With a limit
 -- set (e.g. 1 silver), cheaper stacks go at once; the default 0 always asks.
 local function AskDestroy()
-  if InCombatLockdown() then P("not in combat."); return end
+  if InCombatLockdown() then P(L["not in combat."]); return end
   local e = Victim()
-  if not e then P("nothing to destroy: no junk in your bags."); return end
+  if not e then P(L["nothing to destroy: no junk in your bags."]); return end
   local link = select(2, GetItemInfo(e.id)) or BF.ItemName(e.id)
   if not StaticPopupDialogs or (DB().askOver > 0 and e.price * e.count <= DB().askOver) then Destroy(true, e.id); return end
   StaticPopupDialogs.NEUTZEJUNK_DESTROY = StaticPopupDialogs.NEUTZEJUNK_DESTROY or {
@@ -253,7 +255,7 @@ local function AskDestroy()
     preferredIndex = 3,
     OnAccept = function(_, data) Destroy(true, data) end,
   }
-  StaticPopupDialogs.NEUTZEJUNK_DESTROY.text = "Neutze's Junk: destroy %s?"
+  StaticPopupDialogs.NEUTZEJUNK_DESTROY.text = "Neutze's Junk: " .. L["destroy %s?"]
   local count = (e.count or 1) > 1 and (e.count .. "x ") or ""
   StaticPopup_Show("NEUTZEJUNK_DESTROY", count .. link, nil, e.id)
 end
@@ -261,7 +263,7 @@ J.AskDestroy = AskDestroy
 
 function NeutzeJunk_Free() AskDestroy() end   -- key binding (Bindings.xml)
 BINDING_HEADER_NEUTZEJUNK = "Neutze's Junk"
-BINDING_NAME_NEUTZEJUNK_FREE = "Destroy the cheapest junk"
+BINDING_NAME_NEUTZEJUNK_FREE = L["Destroy the cheapest junk"]
 BF.commands.junk = function(rest)
   if (rest or ""):find("free") then
     AskDestroy()
@@ -282,17 +284,17 @@ local function Check(parent, rel, x, y, text, get, set)
   return cb
 end
 
-local SEC = { group = "qol", display = 93, order = 97, page = "Junk", title = "Junk: sell at the vendor, destroy the cheapest" }
-local MODES = { { "none", "None" }, { "low", "Low: keep the strongest food and drink" }, { "all", "All" } }
+local SEC = { group = "qol", display = 93, order = 97, page = L["Junk"], title = L["Junk: sell at the vendor, destroy the cheapest"] }
+local MODES = { { "none", L["None"] }, { "low", L["Low: keep the strongest food and drink"] }, { "all", L["All"] } }
 SEC.custom = function(p, h)
   local d = DB()
   local intro = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   intro:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -6)
   intro:SetWidth(BF.CONTENT_W()); intro:SetJustifyH("LEFT")
-  intro:SetText("What counts as junk (sold at a vendor, and destroyed first when your bags are full):")
-  local a = Check(p, intro, 0, -6, "Grey items", function() return d.grey end, function(v) d.grey = v end)
+  intro:SetText(L["What counts as junk (sold at a vendor, and destroyed first when your bags are full):"])
+  local a = Check(p, intro, 0, -6, L["Grey items"], function() return d.grey end, function(v) d.grey = v end)
   local ft = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  ft:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 4, -6); ft:SetText("Plain food and drinks (never Well Fed food):")
+  ft:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 4, -6); ft:SetText(L["Plain food and drinks (never Well Fed food):"])
   local radios, prev = {}, ft
   for i, m in ipairs(MODES) do
     local r = CreateFrame("CheckButton", nil, p, "UIRadioButtonTemplate")
@@ -309,14 +311,14 @@ SEC.custom = function(p, h)
   end
   local t = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   t:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -12)
-  t:SetText("Bags full? Destroy the junk stack worth the least (never raw fish or cooking ingredients):")
+  t:SetText(L["Bags full? Destroy the junk stack worth the least (never raw fish or cooking ingredients):"])
   local btn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-  btn:SetSize(150, 22); btn:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4); btn:SetText("Destroy one now")
+  btn:SetSize(150, 22); btn:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4); btn:SetText(L["Destroy one now"])
   btn:SetScript("OnClick", function() AskDestroy() end)
   local hint = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hint:SetPoint("LEFT", btn, "RIGHT", 8, 0); hint:SetText("or /np junk free, or a key (Key Bindings > AddOns)")
+  hint:SetPoint("LEFT", btn, "RIGHT", 8, 0); hint:SetText(L["or /np junk free, or a key (Key Bindings > AddOns)"])
   local al = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  al:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -10); al:SetText("By hand, ask first only when the stack is worth more than")
+  al:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -10); al:SetText(L["By hand, ask first only when the stack is worth more than"])
   local box = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
   box:SetSize(40, 20); box:SetAutoFocus(false); box:SetNumeric(true); box:SetMaxLetters(4)
   box:SetPoint("LEFT", al, "RIGHT", 10, 0); box:SetText(tostring(math.floor(d.askOver / 100)))
@@ -324,14 +326,14 @@ SEC.custom = function(p, h)
   box:SetScript("OnEnterPressed", function(b) apply(b); b:ClearFocus() end)
   box:SetScript("OnEditFocusLost", apply)
   local sv = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  sv:SetPoint("LEFT", box, "RIGHT", 4, 0); sv:SetText("silver (0: always ask)")
-  local m1 = Check(p, al, 0, -10, "Also herbs and trade goods a vendor sells (vials, thread, flux), when they are the cheapest stack",
+  sv:SetPoint("LEFT", box, "RIGHT", 4, 0); sv:SetText(L["silver (0: always ask)"])
+  local m1 = Check(p, al, 0, -10, L["Also herbs and trade goods a vendor sells (vials, thread, flux), when they are the cheapest stack"],
     function() return d.trashMore end, function(v) d.trashMore = v end)
-  local m2 = Check(p, m1, 0, -2, "On a character without mana, drinks are junk to destroy (whatever you chose for food)",
+  local m2 = Check(p, m1, 0, -2, L["On a character without mana, drinks are junk to destroy (whatever you chose for food)"],
     function() return d.drinkNoMana end, function(v) d.drinkNoMana = v end)
-  local m3 = Check(p, m2, 0, -2, "Mild Spices count as junk to destroy too (other cooking ingredients never)",
+  local m3 = Check(p, m2, 0, -2, L["Mild Spices count as junk to destroy too (other cooking ingredients never)"],
     function() return d.trashSpices end, function(v) d.trashSpices = v end)
-  local e = Check(p, m3, -26, -8, "Say in chat what it sold or destroyed", function() return d.chat end, function(v) d.chat = v end)
+  local e = Check(p, m3, -26, -8, L["Say in chat what it sold or destroyed"], function() return d.chat end, function(v) d.chat = v end)
   SEC.height = 30 + 26 + 20 + #MODES * 22 + 26 + 28 + 30 + 3 * 26 + 30
   return e
 end

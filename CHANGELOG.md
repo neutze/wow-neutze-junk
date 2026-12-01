@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.0 — 2026-12-01
+- New: menus, buttons and chat messages in German on a German client; every other language shows English. The texts sit in `Locales.lua`, so another language is one more block there.
+- New: raw fish and cooking ingredients are recognized on a German client (needs Neutze's Core v0.2.0 for the German word list).
+
 ## v0.1.1 — 2026-12-01
 - Fixed: selling stops at once when a trade, the mailbox, the bank or the auction house opens, so a junk item can never go anywhere but to the vendor.
 - Fixed: only trade goods a vendor has in unlimited supply are remembered as "a vendor sells this"; the remembered list starts again once.
